@@ -60,6 +60,7 @@ Kubernetes, Docker, Terraform, Ansible, PostgreSQL, MySQL, Kafka, RabbitMQ, Redi
 - [Главная](https://nautilusops.dev/): сценарии, как работаем, платформа и цены, кейсы
 - [Команда](https://nautilusops.dev/team/): кто мы и как работаем
 - [Статьи](https://nautilusops.dev/blog/): разборы с конфигами
+- [Kubernetes на голых виртуалках у двух провайдеров: Talos, Cilium и ClusterMesh без managed-сервисов](https://nautilusops.dev/blog/talos-cilium-clustermesh/): Два кластера Kubernetes в Hetzner и DigitalOcean связали через WireGuard и Cilium ClusterMesh. Показываем схему сети, замеры задержки и что случилось с запросами при обрыве туннеля.
 - [Бэкапы, которые переживут провайдера](https://nautilusops.dev/blog/bekapy-kotorye-perezhivut-provaidera/): Как устроить бэкапы по правилу 3-2-1-1-0: копия у второго провайдера, Object Lock, шифрование и ежемесячная проверка восстановления. С конфигами WAL-G, restic и граблями.
 
 ## Связаться
