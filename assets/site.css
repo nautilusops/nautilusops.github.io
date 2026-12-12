@@ -223,16 +223,8 @@ h1{margin:0 0 16px;font-weight:700;font-size:clamp(32px,4.6vw,50px);line-height:
 .home-principles .motto { margin: 0 0 24px; color: var(--accent); font: 500 14px/1.5 var(--f-mono); }
 .home-principles .grid2 { gap: 0 clamp(20px, 5vw, 76px); }
 .home-articles .grid2 { align-items: start; }
-.cover-art { position: relative; display: block; container-type: inline-size; }
+.cover-art { display: block; }
 .article-cover { display: block; width: 100%; height: auto; border-radius: 8px; }
-.cover-brand {
-  position: absolute;
-  inset-inline-end: 5.3%;
-  inset-block-end: 9.4%;
-  color: var(--ink);
-  font: 700 max(9px, 2.75cqw)/1 var(--f-ui);
-  letter-spacing: -.02em;
-}
 .backup-cover { max-width: 760px; margin-block: 24px; }
 .home-page .steps { display: block; position: relative; }
 .home-page .steps li { position: relative; display: block; background: none; border: none; border-left: 1px solid #285941; border-radius: 0; margin-left: 15px; padding: 0 0 26px 32px; }

@@ -42,7 +42,6 @@
  <p class="sub">Бэкапы были. В том же облаке, под тем же ключом, в соседнем бакете с продом. Разбираем на примере, как сделать копии, которые переживут и сбой дата-центра, и взлом сервера.</p><p class="brand-white">12 ноября 2026 · Команда Naut<span class="brand-i">i</span>lus</p>
  <div class="cover-art backup-cover">
   <img src="/assets/backup-cover-background.png" class="article-cover" alt="" width="1672" height="941">
-  <span class="cover-brand brand-white" aria-hidden="true">Naut<span class="brand-i">i</span>lus</span>
  </div>
  <div class="prose"><h2>Что было</h2>
 <p>Маркетплейс товаров для дома. В обычный день несколько сотен заказов, перед праздниками в 3-4 раза больше. Всё у одного облачного провайдера: MySQL на 800 ГБ (заказы, клиенты, каталог, история цен и остатков), карточки товаров около 6 ТБ и пара десятков сервисов вокруг. Бэкап делал ночной cron через <code>mysqldump</code> в объектное хранилище того же провайдера, под тем же ключом, что и у прода.</p>
