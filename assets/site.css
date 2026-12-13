@@ -28,15 +28,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .hd{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .hd .wrap{display:flex;align-items:center;gap:20px;min-height:64px;flex-wrap:wrap}
 .logo{font:700 21px/1 var(--f-ui);letter-spacing:-.02em;text-decoration:none}
-.brand-i { margin-inline-start: .024em; }
-.brand-white .brand-i {
-  background: linear-gradient(var(--accent) 32%, var(--ink) 32%);
-  background-clip: text;
-  color: transparent;
-}
-@media (forced-colors: active) {
-  .brand-white .brand-i { color: inherit; }
-}
+.wordmark { width: 3.81em; height: .78em; vertical-align: baseline; }
 .nav{display:flex;gap:4px;margin-left:auto;font-size:15px;flex-wrap:wrap}
 .nav a{text-decoration:none;color:var(--mute);padding:8px 12px;border-radius:8px;white-space:nowrap}
 .nav a:hover{color:var(--ink)}
