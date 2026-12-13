@@ -113,9 +113,9 @@ h1{margin:0 0 16px;font-weight:700;font-size:clamp(32px,4.6vw,50px);line-height:
 .cta .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px}
 .cta p{margin:0;color:var(--mute);max-width:36em}
 .ft{border-top:1px solid var(--line);padding:26px 0 40px;font-size:14.5px;color:var(--mute)}
-.ft .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}
-.ft b{color:var(--ink)}
-.nav .telegram-link, .ft .telegram-link {
+.ft .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 8px}
+.ft .logo{color:var(--ink)}
+.nav .telegram-link, .ft .social-links a {
   display: inline-grid;
   place-items: center;
   width: 44px;
@@ -123,8 +123,9 @@ h1{margin:0 0 16px;font-weight:700;font-size:clamp(32px,4.6vw,50px);line-height:
   padding: 0;
   border-radius: 8px;
 }
-.telegram-link:hover { background: var(--surface-2); }
-.telegram-icon {
+.social-links { display: inline-flex; gap: 4px; }
+.telegram-link:hover, .social-links a:hover { background: var(--surface-2); }
+.telegram-icon, .social-links svg {
   display: block;
   width: 24px;
   height: 24px;
