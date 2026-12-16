@@ -125,6 +125,12 @@ textarea::placeholder { color:var(--faint) }
 .boat svg { width:100%; height:auto; display:block; overflow:visible }
 #receipt { margin:20px auto 12px; font:500 16px var(--f-mono); color:var(--accent) }
 #confirmation { margin:0 auto 16px; max-width:300px }
+#meeting-actions { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:center; font-size:15px }
+#meeting,#copy-meeting { display:inline-flex; align-items:center; min-height:44px }
+#copy-meeting { padding:8px 14px; gap:8px; border-radius:24px; background:var(--surface-2); border:1px solid var(--line); font-weight:500; min-width:212px; justify-content:center }
+#copy-meeting svg { width:18px; height:18px; color:var(--accent) }
+#manual-copy { display:block; font-size:14px; color:var(--mute); margin-top:12px }
+#meeting-url { display:block; width:100%; margin-top:6px; border:1px solid var(--line); border-radius:10px; padding:10px; color:var(--ink); background:var(--surface); font:400 16px var(--f-ui); user-select:text; -webkit-user-select:text }
 @media(prefers-reduced-motion:no-preference) {
   section,.answers { animation:appear .18s ease-out }
   button { transition:background .16s, color .16s, border-color .16s }
@@ -150,6 +156,8 @@ textarea::placeholder { color:var(--faint) }
   #success .scroll { overflow-x:hidden; padding-top:14px }
 }
 @media(max-width:365px) {
+  #meeting-actions { font-size:14px; column-gap:10px }
+  #copy-meeting { padding-inline:10px; min-width:188px }
   .toggle { font-size:15px; gap:9px; padding-inline:11px }
   .options button { padding-inline:9px; font-size:13px }
   .answers { margin-inline:10px }
@@ -267,7 +275,16 @@ textarea::placeholder { color:var(--faint) }
       <h1 id="result" tabindex="-1">Встреча назначена</h1>
       <div id="receipt"></div>
       <p id="confirmation"></p>
-      <a id="meeting" target="_blank" rel="noopener" hidden>Ссылка на встречу ↗</a>
+      <div id="meeting-actions" hidden>
+        <a id="meeting" target="_blank" rel="noopener noreferrer" aria-label="Открыть встречу">Открыть ↗</a>
+        <button id="copy-meeting" type="button">
+          <svg aria-hidden="true"><use href="#copy"/></svg>
+          <span aria-live="polite">Скопировать ссылку</span>
+        </button>
+      </div>
+      <label id="manual-copy" hidden>Скопируйте ссылку вручную
+        <input id="meeting-url" type="text" readonly>
+      </label>
     </div>
     <footer><button class="primary" id="close">Вернуться в чат</button></footer>
   </section>
@@ -281,6 +298,7 @@ textarea::placeholder { color:var(--faint) }
   <symbol id="k8s" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
   <symbol id="other" viewBox="0 0 24 24"><path d="M20.5 11.5c0 5-4 8.5-8.5 8.5-1.5 0-3-.3-4-.8L3 21l1.5-5C4 15 3 13.5 3 11.5 3 7 7 3 12 3s8.5 4 8.5 8.5zM8 12h.1m3.9 0h.1m3.9 0h.1"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.5 5V4.5a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H5"/></symbol>
 </svg>
 <script>
 'use strict';
@@ -694,6 +712,40 @@ async function loadSlots(force=false, message='') {
   }
 }
 
+const copyButton = $('copy-meeting');
+let copyTimer;
+copyButton.onclick = async () => {
+  const url = $('meeting').getAttribute('href');
+  if (!url) return;
+  const field = $('meeting-url');
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    // В некоторых WebView доступен только системный пункт «Копировать».
+    field.value = url;
+    $('manual-copy').hidden = false;
+    field.focus();
+    field.select();
+    field.setSelectionRange(0, url.length);
+    try {
+      if (!document.execCommand('copy')) return;
+    } catch { return; }
+    copyButton.focus({preventScroll:true});
+  }
+  $('manual-copy').hidden = true;
+  const label = copyButton.querySelector('span');
+  const icon = copyButton.querySelector('use');
+  clearTimeout(copyTimer);
+  label.textContent = 'Ссылка скопирована';
+  icon.setAttribute('href','#check');
+  tick();
+  copyTimer = setTimeout(() => {
+    label.textContent = 'Скопировать ссылку';
+    icon.setAttribute('href','#copy');
+  }, 2000);
+};
+$('meeting-url').onclick = event => event.currentTarget.select();
+
 function finish(result) {
   show('success');
   $('receipt').textContent = when(result.start || state.start);
@@ -702,7 +754,9 @@ function finish(result) {
     : 'Встреча в календаре. Бот не смог отправить подтверждение. Напишите нам в чате.';
   if (/^https:\/\//i.test(result.meet || '')) {
     $('meeting').href = result.meet;
-    $('meeting').hidden = false;
+    $('meeting-actions').hidden = false;
+  } else if (result.notified) {
+    $('confirmation').textContent = 'Подтверждение отправили в Telegram. Ссылку на встречу пришлём туда же.';
   }
   if (demo) {
     $('confirmation').textContent = 'Это пример. Время не забронировано, данные никуда не отправлены.';
