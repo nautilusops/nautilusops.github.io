@@ -241,7 +241,7 @@ textarea::placeholder { color:var(--faint) }
       <div id="notice" role="status"></div>
       <div id="fallback" hidden>
         <button id="retry" class="link">Обновить расписание</button>
-        <a href="https://cal.com/nautilusops/30m" target="_blank" rel="noopener">Открыть Cal.com ↗</a>
+        <a href="https://t.me/NautilusOpsBot?start=contact" target="_blank" rel="noopener">Написать нам в Telegram ↗</a>
       </div>
       <label class="row" for="comment">Комментарий <small>Необязательно</small></label>
       <textarea id="comment" rows="3" maxlength="1000" placeholder="Что ещё нам стоит знать перед встречей?"></textarea>
@@ -448,9 +448,9 @@ function animateSubmarine(svg) {
 
 // На GitHub Pages расписание обычно приходит через пересыльщик на порту 8444.
 // В сетях, где он недоступен, обращаемся к тем же функциям напрямую по HTTPS.
-function bookingApi(relay) {
+function bookingApi(relay, pilotInitData = '') {
   const direct = 'https://hooks.nautilusops.dev';
-  let base = relay;
+  let base = relay, provider = 'cal', attempt = null;
 
   async function slots(zone) {
     const path = '/api/slots?tz=' + encodeURIComponent(zone);
@@ -458,7 +458,9 @@ function bookingApi(relay) {
     const timeout = setTimeout(() => controller.abort(), 12000);
     let delay;
     async function read(origin) {
-      const response = await fetch(origin + path, {signal:controller.signal});
+      const response = pilotInitData
+        ? await post(origin,{action:'slots',pilot:true,initData:pilotInitData},controller.signal)
+        : await fetch(origin + path,{signal:controller.signal});
       if (!response.ok) throw Error('slots');
       const result = await response.json();
       if (!result?.days || typeof result.days !== 'object' || Array.isArray(result.days)
@@ -468,7 +470,11 @@ function bookingApi(relay) {
     try {
       const first = read(base);
       // Копия на Cloudflare использует свой /api без пересыльщика.
-      if (!relay) return (await first).result;
+      if (!relay) {
+        const {result}=await first;
+        provider=result.provider || 'cal';
+        return result;
+      }
       const other = base === relay ? direct : relay;
       const second = new Promise(resolve => {
         delay = setTimeout(resolve, 2000);
@@ -476,6 +482,7 @@ function bookingApi(relay) {
       }).then(() => read(other));
       const {origin, result} = await Promise.any([first, second]);
       base = origin;
+      provider = result.provider || 'cal';
       return result;
     } finally {
       clearTimeout(delay);
@@ -484,25 +491,51 @@ function bookingApi(relay) {
     }
   }
 
-  // При потере ответа встреча уже может быть создана. Повторяем только GET.
-  async function book(payload) {
-    const response = await fetch(base + '/api/lead', {
-      method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(payload)
-    });
-    return response.json();
+  function post(origin,body,signal) {
+    return fetch(origin+'/api/lead',{signal,method:'POST',
+      headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   }
-  return {slots, book};
+  async function submit(body,timeout) {
+    const controller = new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeout);
+    try { return await (await post(base,body,controller.signal)).json(); }
+    finally { clearTimeout(timer); }
+  }
+  // Никаких повторов создания при обрыве связи. Опрос передаёт только номер попытки.
+  async function book(payload) {
+    if (provider!=='google') return submit({...payload,provider:'cal'},25000);
+    if (!attempt) {
+      attempt=crypto.randomUUID().replaceAll('-','');
+      let result;
+      try {
+        result=await submit({...payload,provider,attempt,pilot:Boolean(pilotInitData)},25000);
+      } catch { return {error:'pending'}; }
+      if (result.error!=='pending') attempt=null;
+      return result;
+    }
+    return status(payload.initData);
+  }
+  async function status(initData) {
+    if (!attempt) return {error:'unknown'};
+    try {
+      const result=await submit({action:'status',initData,attempt},6000);
+      if (result.error==='unknown' || result.error==='unavailable') return {error:'pending'};
+      if (result.error!=='pending') attempt=null;
+      return result;
+    } catch { return {error:'pending'}; }
+  }
+  return {slots, book, status};
 }
 
 const $ = id => document.getElementById(id);
 const api = 'https://api.nautilusops.dev:8444';
-const booking = demo || bookingApi(api);
 const tg = !demo && window.Telegram?.WebApp;
 const inTelegram = Boolean(tg?.initData);
 const user = tg?.initDataUnsafe || {};
 const src = user.start_param || new URLSearchParams(location.search).get('src') || '';
+const booking = demo || bookingApi(api, src==='calendar_test' ? tg?.initData : '');
 const zone = 'Europe/Moscow';
-const state = {step:'brief', open:null, answers:{}, skip:false, start:null, day:null, busy:false};
+const state = {step:'brief', pending:false, open:null, answers:{}, skip:false, start:null, day:null, busy:false};
 let days = {}, dates = [], loading = false, loadedAt = 0;
 
 // Сохраняем события воронки. Ответов и комментария в аналитике нет.
@@ -546,7 +579,7 @@ function viewport() {
   }
 }
 function updateBack() {
-  const active = !state.busy && (state.step === 'booking' || state.open && state.step === 'brief');
+  const active = !state.busy && !state.pending && (state.step === 'booking' || state.open && state.step === 'brief');
   telegram(t => active ? t.BackButton.show() : t.BackButton.hide());
 }
 function show(step) {
@@ -561,7 +594,7 @@ function show(step) {
   if (step === 'brief') fit();
 }
 function back() {
-  if (state.busy) return;
+  if (state.busy || state.pending) return;
   if (state.step === 'booking') show('brief');
   else if (state.step === 'brief' && state.open) expand(state.open);
 }
@@ -813,9 +846,9 @@ function allowMessages() {
   });
 }
 async function submit() {
-  if (state.busy || !state.start || loading) return;
+  if (state.busy || (!state.start && !state.pending) || loading) return;
   if (!demo && !inTelegram) {
-    $('error').innerHTML = 'Для записи откройте приложение <a href="https://t.me/NautilusOpsBot" target="_blank" rel="noopener">в Telegram</a> или <a href="https://cal.com/nautilusops/30m" target="_blank" rel="noopener">календарь Cal.com</a>.';
+    $('error').innerHTML = 'Для записи откройте приложение <a href="https://t.me/NautilusOpsBot" target="_blank" rel="noopener">в Telegram</a>.';
     return;
   }
   state.busy = true;
@@ -829,11 +862,23 @@ async function submit() {
     comment:$('comment').value.trim(), tz:Intl.DateTimeFormat().resolvedOptions().timeZone || zone, src,
   };
   try {
-    await allowMessages();
-    const result = await booking.book(payload);
+    if (!state.pending) await allowMessages();
+    let result = state.pending ? await booking.status(session.initData) : await booking.book(payload);
+    for (let i=0; result.error==='pending' && i<4; i++) {
+      $('send').firstChild.textContent = 'Проверяем запись…';
+      await new Promise(resolve=>setTimeout(resolve,2500));
+      result = await booking.status(session.initData);
+    }
+    state.pending=false;
     if (result.ok) return finish(result);
     track('lead_err',result.error || 'http');
-    if (result.error === 'taken') {
+    if (result.error==='pending') {
+      $('error').textContent='Проверяем запись. Дождитесь ответа в Telegram или напишите нам в чат.';
+      state.pending=true;
+    } else if (result.error==='reload') {
+      state.start=null;
+      await loadSlots(true,'Расписание обновилось. Выберите время заново.');
+    } else if (result.error === 'taken') {
       state.start = null;
       refreshSelection();
       $('booking').querySelector('.scroll').scrollTop = 0;
@@ -847,9 +892,9 @@ async function submit() {
     $('error').textContent = 'Потеряли связь. Проверьте подтверждение в чате перед повторной записью.';
   } finally {
     state.busy = false;
-    $('booking').querySelector('.scroll').inert = false;
-    $('back').disabled = false;
-    $('send').firstChild.textContent = 'Забронировать встречу ';
+    $('booking').querySelector('.scroll').inert = !!state.pending;
+    $('back').disabled = !!state.pending;
+    $('send').firstChild.textContent = state.pending ? 'Проверить запись ' : 'Забронировать встречу ';
     refreshSelection();
     updateBack();
   }
